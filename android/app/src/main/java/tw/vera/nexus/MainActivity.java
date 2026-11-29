@@ -50,6 +50,33 @@ public class MainActivity extends Activity {
  private static final String LOGIN_KEY="vera_nexus_token_v1";
  private static final String DATA_KEY="vera_nexus_local_data_v1";
  private static final String APP_PATH="/app/v3";
+ // APK-only visual theme. Read from bundled assets; never modify the remote
+ // HTML, HTTP requests, database, Firebase, token storage or Sites bridge.
+ private String readSkinAsset(String name){
+  try(java.io.InputStream in=getAssets().open(name)){
+   java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+   byte[] buffer=new byte[4096];int count;
+   while((count=in.read(buffer))!=-1){
+    if(out.size()+count>250000)return "";
+    out.write(buffer,0,count);
+   }
+   return new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+  }catch(java.io.IOException ignored){return "";}
+ }
+ private void applyVisualSkin(WebView view,String currentUrl){
+  Uri uri=Uri.parse(currentUrl==null?"":currentUrl);
+  if(!allowed(uri)||(!APP_PATH.equals(uri.getPath())&&!"/app".equals(uri.getPath())))return;
+  String css=readSkinAsset("vera-apk-skin.css");
+  String script=readSkinAsset("vera-apk-skin.js");
+  if(css.isEmpty()||script.isEmpty())return;
+  // Quoted UTF-8 asset content is a JS string, not executable source from the network.
+  String paint="(function(){if(!document.getElementById('vera-apk-skin-style')){"
+   +"var s=document.createElement('style');s.id='vera-apk-skin-style';"
+   +"s.textContent="+org.json.JSONObject.quote(css)+";"
+   +"document.head.appendChild(s);}})();";
+  view.evaluateJavascript(paint,null);
+  view.evaluateJavascript(script,null);
+ }
  private static SecretKey loginKey(boolean create) throws Exception{
   return key(LOGIN_KEY,create);
  }
@@ -132,6 +159,7 @@ public class MainActivity extends Activity {
   WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMediaPlaybackRequiresUserGesture(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebViewClient(new WebViewClient(){
+   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);applyVisualSkin(v,url);}
    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
     Uri url=r.getUrl();
     return !allowed(url) || !r.isForMainFrame() || (!APP_PATH.equals(url.getPath())&&!"/app".equals(url.getPath()));

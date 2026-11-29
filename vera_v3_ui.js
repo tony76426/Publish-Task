@@ -81,6 +81,27 @@
     } catch(error) { message($('v3AutoStatus'),error.message); }
     finally { $('v3AutoSave').disabled = false; }
   };
+  const executionCard = mount('tasks', `
+    <h2>AI 工作進度（候選功能）</h2>
+    <p class="muted">顯示 Render 已接收／執行中的工作。重新整理間隔約 8 秒；並非 Sites 主動喚醒 ChatGPT。</p>
+    <div class="secretary-actions"><button id="v3ExecRefresh" class="secondary" type="button">更新進度</button></div>
+    <p id="v3ExecStatus" role="status" class="muted"></p><div id="v3ExecList"></div>
+    <p id="v3NextTask" class="muted"></p>
+    <details><summary>自動執行授權（預設關閉）</summary>
+      <p class="muted">只允許明確標示「旅遊／公開研究」的工作整理草稿；私人、法律案件及敏感資料一律需人工處理。主機功能開關也必須開啟。</p>
+      <label class="secretary-check"><input type="checkbox" id="v3ExecEnable"> 允許自動整理公開工作</label>
+      <label class="secretary-check"><input type="checkbox" id="v3ExecWeb"> 允許使用 AI 公開網路搜尋（可能產生費用）</label>
+      <label class="secretary-check"><input type="checkbox" id="v3ExecNotify"> 完成後推播此手機（不自動來電）</label>
+      <button id="v3ExecSave" class="secondary" type="button">儲存自動執行授權</button>
+      <p class="muted" id="v3ExecPolicyStatus" role="status"></p>
+    </details>`);
+  const localImportCard = mount('tasks', `
+    <h2>本機與雲端待辦整合</h2>
+    <p class="muted">本機資料不會自動上傳。先預覽，再勾選要匯入的待辦；成功後原本本機資料保持不變。</p>
+    <button id="v3LocalPreview" type="button" class="secondary">預覽本機待辦</button>
+    <div id="v3LocalCandidates"></div>
+    <button id="v3LocalImport" type="button" hidden>匯入勾選項目（最多 10 筆）</button>
+    <p id="v3LocalStatus" role="status" class="muted"></p>`);
   const archiveCard = mount('history', `
     <h2>雲端通話與決策</h2><p id="v3CallStatus" class="muted" role="status"></p>
     <div class="secretary-actions"><button type="button" class="secondary" id="v3CallRefresh">重新整理</button></div><div id="v3CallList"></div>`);
@@ -252,7 +273,7 @@
         if (!write('workOutbox', next, true)) throw Error('本機同步狀態無法更新');
         outbox = next;
         lastError = '';
-        updateBanner(outbox.length ? '' : '通話已保存，將自動整理摘要');
+        updateBanner(outbox.length ? '' : '已收到：通話已安全保存，正在整理指示（不代表已開始執行）');
       }
       if (deferred) throw Error(deferred);
       if (!$('history').hidden) await refreshCalls();
@@ -503,10 +524,134 @@
     catch(error){message($('v3MemoryStatus'),error.message);}
     finally {event.target.value='';}
   };
+
+  // Owner-only status and policy. No outgoing work action occurs on page load.
+  const execNames = {queued:'等待處理',running:'AI 整理中',done:'成果已完成',
+    needs_review:'需人工核對',failed:'處理失敗'};
+  async function refreshExecution() {
+    if (!token()) return;
+    try {
+      const [state, configuration] = await Promise.all([
+        requestWork('/auto-work/jobs'), requestWork('/auto-work/policy')
+      ]);
+      $('v3ExecEnable').checked = configuration.enabled;
+      $('v3ExecWeb').checked = configuration.web_search;
+      $('v3ExecNotify').checked = configuration.notify;
+      message($('v3ExecPolicyStatus'), configuration.runtime_enabled
+        ? '主機功能可用；個別授權以勾選設定為準。'
+        : '正式主機功能開關仍關閉；不會自動執行工作。');
+      const list = $('v3ExecList'); list.replaceChildren();
+      for (const job of state.jobs) {
+        const status = execNames[job.state] || job.state;
+        const entry = row(job.title || '未命名工作',
+          status + ' · ' + new Date(job.changed_at * 1000).toLocaleString('zh-TW'));
+        if (job.result?.report) {
+          const report = document.createElement('p');
+          report.textContent = job.result.report; entry.append(report);
+          for (const url of job.result.sources || []) {
+            if (typeof url !== 'string' || !url.startsWith('https://')) continue;
+            const cite = document.createElement('a');
+            cite.href = url; cite.rel = 'noopener noreferrer';
+            cite.target = '_blank'; cite.textContent = '檢視研究來源'; entry.append(cite);
+          }
+        }
+        if (job.error) {
+          const note = document.createElement('small');
+          note.textContent = '需檢查：' + job.error; entry.append(note);
+        }
+        list.append(entry);
+      }
+      if (!state.jobs.length) list.append(row('尚無自動處理紀錄','未授權或尚無符合條件的公開工作。'));
+      message($('v3NextTask'), state.next_task
+        ? '下一項尚待處理：' + state.next_task.title : '目前沒有可建議的下一項雲端工作。');
+      message($('v3ExecStatus'), '已更新：' + new Date().toLocaleTimeString('zh-TW'));
+    } catch(error) { message($('v3ExecStatus'), '尚未取得工作狀態：' + error.message); }
+  }
+  $('v3ExecRefresh').onclick = refreshExecution;
+  $('v3ExecSave').onclick = async () => {
+    if (!token()) return message($('v3ExecPolicyStatus'),'請先登入');
+    const enabled = $('v3ExecEnable').checked;
+    const web_search = $('v3ExecWeb').checked;
+    const notify = $('v3ExecNotify').checked;
+    const device_id = device().device_id || '';
+    if (!confirm(enabled
+      ? '僅授權公開旅遊與公開研究內容自動整理。確定啟用所選權限？'
+      : '確定關閉自動工作執行？')) return;
+    const button = $('v3ExecSave'); button.disabled = true;
+    try {
+      await requestWork('/auto-work/policy','PUT',{enabled,web_search,notify,device_id});
+      await refreshExecution();
+    } catch(error) { message($('v3ExecPolicyStatus'), error.message); }
+    finally { button.disabled = false; }
+  };
+
+  // Manual import previews and deduplicates by stable local ID. Nothing is
+  // transferred until the owner presses the import button and confirms.
+  let importedLocal = read('importedLocalTasks', {});
+  if (!importedLocal || typeof importedLocal !== 'object' || Array.isArray(importedLocal))
+    importedLocal = {};
+  const pickedLocal = new Set();
+  function previewLocal() {
+    const list = $('v3LocalCandidates'); list.replaceChildren(); pickedLocal.clear();
+    const pending = tasks.filter(t=>!t.done && t.id && t.title && !importedLocal[t.id]);
+    for (const t of pending.slice(0, 60)) {
+      const element = document.createElement('label');
+      element.className = 'secretary-check';
+      const input = document.createElement('input');
+      input.type = 'checkbox'; input.value = t.id;
+      input.onchange = () => {
+        if (input.checked) pickedLocal.add(t.id); else pickedLocal.delete(t.id);
+      };
+      const duplicate = work.some(remote => remote.title === t.title);
+      const value = document.createElement('span');
+      value.textContent = t.title + (duplicate ? '（雲端有同名項目，請確認）' : '');
+      element.append(input, value); list.append(element);
+    }
+    $('v3LocalImport').hidden = pending.length===0;
+    message($('v3LocalStatus'), pending.length
+      ? '可預覽 ' + pending.length + ' 筆，請只勾選願意傳送到 Render 的項目。'
+      : '沒有需要匯入的本機未完成待辦。');
+  }
+  $('v3LocalPreview').onclick = previewLocal;
+  $('v3LocalImport').onclick = async () => {
+    const selected = tasks.filter(t=>pickedLocal.has(t.id));
+    if (!selected.length || selected.length>10)
+      return message($('v3LocalStatus'),'請先勾選 1 至 10 筆');
+    if (!token()) return message($('v3LocalStatus'),'請先登入');
+    if (!confirm('將選取的 ' + selected.length + ' 筆本機工作標題、優先順序及時間上傳到私人 Render 工作區？')) return;
+    let localDevice = device().device_id;
+    if (!localDevice) {
+      localDevice = read('localImportDevice', '');
+      if (!localDevice) {
+        localDevice = crypto.randomUUID();
+        if (!write('localImportDevice',localDevice,true))
+          return message($('v3LocalStatus'),'無法保存本機匯入識別碼');
+      }
+    }
+    const data = selected.map(t => ({
+      local_id:t.id, title:String(t.title).slice(0,160),
+      priority:['high','normal','low'].includes(t.priority)?t.priority:'normal',
+      due_at:Number.isFinite(Date.parse(t.due))?Math.floor(Date.parse(t.due)/1000):null
+    }));
+    $('v3LocalImport').disabled = true;
+    try {
+      const result = await requestWork('/tasks/import','POST',{device_id:localDevice,tasks:data});
+      const updated = {...importedLocal};
+      for (const item of result.items) updated[item.local_id] = item.task_id;
+      if (!write('importedLocalTasks',updated,true))
+        throw Error('已匯入雲端，但本機去重紀錄未保存；重新整理前勿重送。');
+      importedLocal = updated;
+      await refreshWork();previewLocal();
+      message($('v3LocalStatus'), '已驗證雲端收件 ' + result.items.length + ' 筆，本機原資料未變更。');
+    } catch(error) { message($('v3LocalStatus'),error.message); }
+    finally { $('v3LocalImport').disabled = false; }
+  };
+
   let lastPage=document.querySelector('.nav .sel')?.dataset.page;
+  setInterval(() => { if (!document.hidden && !$('tasks').hidden) void refreshExecution(); }, 8000);
   window.veraPageChanged = selected => {
     if(selected!==lastPage){window.scrollTo(0,0);lastPage=selected;}
-    if (selected === 'tasks') void refreshWork();
+    if (selected === 'tasks') { void refreshWork(); void refreshExecution(); }
     if (selected === 'history') void refreshCalls();
     if (selected === 'settings' && token()) void refreshMemory();
     if (selected === 'cloud' && token()) {

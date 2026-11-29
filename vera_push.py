@@ -33,7 +33,9 @@ def credentials_configured():
     return Path(os.getenv("GOOGLE_APPLICATION_CREDENTIALS") or RENDER_CREDENTIAL_FILE).is_file()
 
 
-def send_fcm(token, data):
+def send_fcm(token, data, ttl_seconds=FCM_TTL):
+    if not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= 86400:
+        raise ValueError("Invalid FCM TTL")
     if not credentials_configured():
         raise PushUnavailable
     import firebase_admin
@@ -51,7 +53,7 @@ def send_fcm(token, data):
             messaging.Message(
                 token=token,
                 data=data,
-                android=messaging.AndroidConfig(priority="high", ttl=timedelta(seconds=FCM_TTL)),
+                android=messaging.AndroidConfig(priority="high", ttl=timedelta(seconds=ttl_seconds)),
             ),
             app=app,
         )

@@ -1,0 +1,183 @@
+/* VERA APK-only visual skin: bundled locally, never changes Render/Sites/Firebase APIs.
+   All selectors scoped to the Android WebView's opt-in class. */
+body.vera-apk-skin {
+ --skin-navy:#173652;--skin-blue:#305e86;--skin-ice:#ecf3fd;--skin-line:#d7e4f1;
+ --skin-shadow:0 6px 18px rgba(34,77,122,.12);
+ color:#17344e!important;
+ background:linear-gradient(155deg,#d9e9fc 0%,#f4f7fe 36%,#eaf2ff 75%,#e0ecfb 100%) fixed!important;
+ font-family:"Noto Sans TC",system-ui,sans-serif!important;
+}
+body.vera-apk-skin main{max-width:640px;padding:14px 14px 112px}
+body.vera-apk-skin header{
+ position:relative;background:linear-gradient(125deg,#10283e 0%,#254e73 68%,#1b3557 100%)!important;
+ margin:-14px -14px 14px!important;padding:24px 17px 20px!important;
+ min-height:116px;border:0!important;overflow:hidden;color:#fff!important;
+ display:flex;align-items:flex-start;box-shadow:0 8px 18px #1a39543b;
+}
+body.vera-apk-skin header:before{
+ content:"";position:absolute;inset:auto -35px 2px 22%;height:65px;
+ border-radius:50% 40% 25% 15%;border-top:2px solid #85baffaa;
+ transform:rotate(-10deg);pointer-events:none;box-shadow:0 -7px 20px #8abfff45;
+}
+body.vera-apk-skin header .logo{position:relative;z-index:1;flex:0 0 48px!important;height:49px!important;
+ background:transparent!important;padding:0!important;border-radius:0!important;}
+body.vera-apk-skin header .brand{font-size:21px!important;line-height:1.12!important;
+ color:white!important;letter-spacing:3px!important;font-weight:600!important;}
+body.vera-apk-skin header .brand:after{content:" NEXUS";font-size:12px;letter-spacing:1px;font-weight:400}
+body.vera-apk-skin header small{font-size:11px!important;letter-spacing:.06em;color:#d8eaff!important;}
+body.vera-apk-skin :is(#home,#tasks,#history,#cloud,#settings){position:relative}
+body.vera-apk-skin .card,body.vera-apk-skin .secretary .card,
+body.vera-apk-skin .secretary-panel{
+ background:linear-gradient(155deg,#ffffff 5%,#f6faff 100%)!important;
+ border:1px solid #d9e5f2!important;border-radius:19px!important;
+ box-shadow:0 3px 14px rgba(31,70,110,.085)!important;
+ padding:16px!important;margin-bottom:13px!important;
+}
+body.vera-apk-skin button{transition:filter .12s ease,transform .12s ease}
+body.vera-apk-skin button:active{filter:brightness(.91);transform:scale(.985)}
+body.vera-apk-skin input:not([type="checkbox"]),body.vera-apk-skin textarea,body.vera-apk-skin select{
+ border:1px solid #cbd9eb!important;background:#fcfdff!important;color:#1d3957!important;
+ border-radius:13px!important;min-height:46px!important;padding:10px 13px!important;
+ box-shadow:inset 0 1px 3px rgba(18,43,70,.035);
+}
+body.vera-apk-skin :is(input,button,select,textarea):focus-visible{outline:3px solid #5794d3!important;outline-offset:2px}
+body.vera-apk-skin button:not(.danger):not(.accept):not(.secondary):not(.desk-link):not(.desk-check):not(.desk-close):not(.desk-add):not([data-page]){
+ background:linear-gradient(105deg,#33729e,#193954)!important;color:white!important;border-radius:14px!important;
+ box-shadow:0 3px 10px #22446623;
+}
+body.vera-apk-skin .secondary{background:linear-gradient(#f8fbff,#e8f1fb)!important;color:#234463!important;border-color:#d7e5f1!important}
+body.vera-apk-skin .nav{
+ left:0;right:0;bottom:0;z-index:40;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));
+ gap:3px!important;margin:0!important;padding:8px 8px max(9px,env(safe-area-inset-bottom))!important;
+ background:linear-gradient(#ffffffeb,#eaf3fffa)!important;border-top:1px solid #d2e3f5;
+ backdrop-filter:blur(12px);box-shadow:0 -5px 18px #193d6320;
+}
+body.vera-apk-skin .nav button{position:relative;min-width:0!important;min-height:65px!important;
+ font-size:11px!important;font-weight:600!important;padding:29px 1px 6px!important;
+ border-radius:17px!important;border:0!important;background:transparent!important;color:#254560!important;
+ box-shadow:none!important;}
+body.vera-apk-skin .nav button:before{position:absolute;top:8px;left:0;right:0;text-align:center;
+ font-size:22px;line-height:24px;content:"";font-weight:400}
+body.vera-apk-skin .nav [data-page="home"]:before{content:"☎"}
+body.vera-apk-skin .nav [data-page="tasks"]:before{content:"▱"}
+body.vera-apk-skin .nav [data-page="history"]:before{content:"◍"}
+body.vera-apk-skin .nav [data-page="cloud"]:before{content:"☁"}
+body.vera-apk-skin .nav [data-page="settings"]:before{content:"⚙"}
+body.vera-apk-skin .nav button.sel{
+ background:linear-gradient(160deg,#3b709b,#173958)!important;color:#fff!important;
+ box-shadow:0 3px 9px #1e436c42!important;
+}
+/* Call landing: the hero is the existing functional voice-call widget. */
+body.vera-apk-skin #home .overview{display:flex!important;align-items:center;justify-content:space-between;
+ padding:4px 3px 12px;gap:10px}
+body.vera-apk-skin #home #hero{
+ padding:17px 16px!important;border-radius:21px!important;
+ background:radial-gradient(ellipse at 60% 1%,#5589b8 0%,#234e73 49%,#112b47 100%)!important;
+ border:1px solid #a5caed!important;box-shadow:0 8px 25px #2a62804c!important;
+}
+body.vera-apk-skin #home #hero .orb{width:94px!important;height:94px!important;margin-bottom:8px!important;
+ border:2px solid #c8dcf3!important;box-shadow:0 0 19px #a7d2ffaa!important;
+}
+body.vera-apk-skin #home #hero #status{color:#fff!important;font-size:22px!important}
+body.vera-apk-skin #home #hero p,body.vera-apk-skin #home #hero .muted{color:#e2efff!important}
+body.vera-apk-skin #home #hero #start{background:linear-gradient(105deg,#3889bd,#17517a)!important;
+ box-shadow:0 2px 14px #72c3ff80!important;border:1px solid #9bc9ea!important}
+body.vera-apk-skin #home #hero .tools button{background:#ffffff18!important;color:#ebf5ff!important;
+ border-color:#93bddd!important}
+/* New home cards are strictly visual shortcuts to existing actions. */
+body.vera-apk-skin .skin-home-reminder{
+ padding:20px 17px;border:1px solid #9fc4e7;border-radius:20px;margin-bottom:14px;
+ color:#fff;background:radial-gradient(ellipse at 96% 18%,#639fd3a8 0%,transparent 45%),
+ linear-gradient(135deg,#173550,#356e9a 65%,#24496e);
+ box-shadow:inset 0 1px 1px #c1deffb0,0 8px 17px #1b477a33;
+ display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;
+}
+body.vera-apk-skin .skin-home-reminder .skin-wave{
+ height:52px;width:52px;border-radius:50%;display:grid;place-items:center;font-size:26px;
+ border:1px solid #d2edff77;background:linear-gradient(140deg,#4a91c0aa,#12395655);
+}
+body.vera-apk-skin .skin-home-reminder .skin-label{font-size:12px;color:#dbedff;letter-spacing:.07em}
+body.vera-apk-skin .skin-home-reminder strong{display:block;font-size:23px;letter-spacing:.04em;font-weight:650;margin:2px 0}
+body.vera-apk-skin .skin-home-reminder p{font-size:12px;line-height:1.6;color:#e6f3ff;margin:0}
+body.vera-apk-skin .skin-daily-card{border:1px solid #d6e6f6;border-radius:20px;
+ background:linear-gradient(140deg,#fff,#eaf3ff);box-shadow:var(--skin-shadow);padding:15px;margin-bottom:16px}
+body.vera-apk-skin .skin-daily-card strong{font-size:17px;color:#1a3957}
+body.vera-apk-skin .skin-daily-card p{font-size:12px;color:#637b95;margin:4px 0 12px}
+body.vera-apk-skin .skin-daily-row{display:flex;align-items:center;justify-content:space-between;
+ border:1px solid #dde9f5;background:#f8fbff;border-radius:12px;padding:10px 12px;gap:8px}
+body.vera-apk-skin .skin-daily-row b{font-size:16px;color:#2b597f;white-space:nowrap}
+body.vera-apk-skin .skin-daily-row span{color:#647d99;font-size:12px;text-align:right}
+body.vera-apk-skin .skin-shortcuts-title{font-size:17px;font-weight:700;margin:4px 3px 10px;color:#193d62}
+body.vera-apk-skin .skin-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 16px}
+body.vera-apk-skin .skin-shortcuts button{
+ padding:14px 9px!important;background:linear-gradient(140deg,#fff,#ecf5ff)!important;
+ border:1px solid #d5e4f2!important;color:#214767!important;
+ border-radius:15px!important;min-height:65px!important;
+ box-shadow:0 4px 10px #1b456a12!important;text-align:left;font-weight:650!important
+}
+body.vera-apk-skin .skin-shortcuts button span{margin-right:7px;font-size:20px}
+/* Conversation page: keep original live transcript and action controls. */
+body.vera-apk-skin #home>.card>h2{display:flex;align-items:center;gap:8px;font-size:19px}
+body.vera-apk-skin #home>.card>h2:before{content:"✎";color:#4179a4;font-size:19px}
+body.vera-apk-skin #home #transcript{padding:10px 8px!important;border-radius:17px!important;
+ background:linear-gradient(#eff5fd,#e4eefb)!important;min-height:125px!important;max-height:56vh!important;
+ border:1px solid #d2e2f3!important}
+body.vera-apk-skin #home #transcript>*{max-width:94%;border-radius:16px!important}
+body.vera-apk-skin #home #usageNote{border-radius:15px;background:linear-gradient(120deg,#335e83,#1e3c58);
+ padding:11px 13px;color:#edf7ff!important;line-height:1.65;font-size:12px}
+body.vera-apk-skin #home #sendTyped{background:linear-gradient(105deg,#4085b0,#1a4a70)!important}
+/* Workroom: preserve real counts and all existing list event handlers. */
+body.vera-apk-skin #tasks .desk-head{margin:5px 0 18px}
+body.vera-apk-skin #tasks .desk-head h1{color:#193b5b!important;font-size:28px}
+body.vera-apk-skin #tasks .desk-add{
+ background:linear-gradient(145deg,#eff8ff,#d2e7fc)!important;color:#245477!important;
+ border:1px solid #b8d4ee!important;border-radius:50%!important;box-shadow:0 4px 15px #325e8122!important}
+body.vera-apk-skin #tasks .desk-hero{
+ grid-template-columns:76px minmax(0,1fr)!important;
+ background:radial-gradient(ellipse at 83% 10%,#4c85b8 0%,#1e476e 44%,#102a49 100%)!important;
+ border:1px solid #a2c6e7!important;border-radius:23px!important;padding:18px!important;
+ box-shadow:0 8px 24px #1a477840!important;color:#fff!important;
+}
+body.vera-apk-skin #tasks .desk-avatar{width:76px!important;height:76px!important;border:2px solid #b7dfff!important;
+ box-shadow:0 0 16px #7bbdfd99!important}
+body.vera-apk-skin #tasks .desk-hero h2{font-size:21px;color:#fff!important}
+body.vera-apk-skin #tasks .desk-hero p{font-size:12px;color:#e6f0ff!important}
+body.vera-apk-skin #tasks .desk-hero button{
+ grid-column:1/-1;min-height:42px!important;border-radius:16px!important;margin-top:3px}
+body.vera-apk-skin #tasks #deskBrief{background:linear-gradient(110deg,#fff,#daeafd)!important;
+ color:#183b5d!important;border:1px solid #e6f2ff!important}
+body.vera-apk-skin #tasks #deskTalk{background:linear-gradient(115deg,#3a7fad,#17476d)!important;
+ color:#fff!important;border:1px solid #8ec7f5!important;box-shadow:0 0 13px #7fbbfa7a}
+body.vera-apk-skin #tasks .desk-stats{gap:9px;margin:15px 0 22px;padding:0!important;
+ background:transparent!important;border:none!important;box-shadow:none!important}
+body.vera-apk-skin #tasks .desk-stats>div{
+ padding:12px 4px!important;border:1px solid #dbe8f4!important;border-radius:17px!important;
+ background:linear-gradient(160deg,#fff,#e5f0fb)!important;box-shadow:0 4px 11px #2b628018!important}
+body.vera-apk-skin #tasks .desk-stats>div:nth-child(2){background:linear-gradient(#fff,#fbf1e2)!important}
+body.vera-apk-skin #tasks .desk-stats>div:nth-child(3){background:linear-gradient(#fff,#e1f4ee)!important}
+body.vera-apk-skin #tasks .desk-stats strong{color:#245178!important;font-size:29px!important}
+body.vera-apk-skin #tasks .desk-stats>div:nth-child(2) strong{color:#ac8139!important}
+body.vera-apk-skin #tasks .desk-stats>div:nth-child(3) strong{color:#32866b!important}
+body.vera-apk-skin #tasks .desk-filters{background:#e3edf8!important;border-radius:17px!important}
+body.vera-apk-skin #tasks .desk-filters button.selected{
+ background:linear-gradient(#3578a4,#204e73)!important;color:#fff!important}
+body.vera-apk-skin #tasks .desk-item{background:linear-gradient(#fff,#f6faff)!important;
+ border:1px solid #dbe6f1!important;border-radius:15px!important;
+ box-shadow:0 4px 13px #193c6710!important}
+body.vera-apk-skin #tasks .desk-check{background:#f6fbff!important;border:1.5px solid #7e9fbf!important;
+ color:#336182!important;border-radius:7px!important}
+body.vera-apk-skin #tasks .desk-item-title{font-size:15px!important}
+body.vera-apk-skin #tasks .desk-search{border-radius:26px!important;background:#f9fcff!important}
+body.vera-apk-skin #tasks .desk-section-head{margin:18px 2px 12px}
+body.vera-apk-skin #tasks .desk-section-head h2{font-size:20px!important}
+body.vera-apk-skin #tasks .desk-dialog{border-radius:22px 22px 0 0!important}
+body.vera-apk-skin #tasks .desk-dialog button{min-height:44px}
+@media(max-width:359px){
+ body.vera-apk-skin main{padding-left:9px;padding-right:9px}
+ body.vera-apk-skin header{margin-left:-9px!important;margin-right:-9px!important}
+ body.vera-apk-skin #tasks .desk-hero{grid-template-columns:60px 1fr!important}
+ body.vera-apk-skin #tasks .desk-avatar{width:60px!important;height:60px!important}
+ body.vera-apk-skin #tasks .desk-stats strong{font-size:24px!important}
+ body.vera-apk-skin .skin-home-reminder strong{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){body.vera-apk-skin button{transition:none!important}}
