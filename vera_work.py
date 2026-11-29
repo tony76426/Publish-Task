@@ -18,6 +18,7 @@ from flask import jsonify, request
 from vera_cloud import DAY, record, schema as cloud_schema
 from vera_push import DEVICE_LIFETIME, credentials_configured, registry, valid_id
 from vera_auto import auto_schema, auto_policy, day_bounds, permitted, MAX_DAILY
+from vera_autowork import enqueue_result, install_routes as install_autowork_routes
 
 
 class WorkError(Exception):
@@ -449,6 +450,10 @@ def install_work_routes(app, owner_guard, throttle):
         return jsonify(pending_summaries=pending, calls_last_day=today, daily_limit=80,
                        disk_free_mb=storage.free//1048576, fcm_file=credentials_configured())
 
+    # Separate owner-only opt-in execution and explicit local-task migration routes.
+    install_autowork_routes(app, authorized, work_db, cipher, seal, unseal,
+                            WorkError, body_json, task_fields, task_json, valid_id)
+
 
 def memory_request(key, memory_id):
     now = int(time.time())
@@ -631,8 +636,13 @@ def process_summary(log, now=None):
             if task["state"] != "cancelled":
                 share = {"decisions": outcome["decisions"], "instructions": outcome["instructions"],
                          "status": "awaiting_chatgpt"}
-                db.execute("INSERT OR IGNORE INTO vera_work_results(task,call,created,body) VALUES(?,?,?,?)",
-                           (row["task"], row["id"], now, seal(key, share)))
+                inserted = db.execute("INSERT OR IGNORE INTO vera_work_results(task,call,created,body) VALUES(?,?,?,?)",
+                           (row["task"], row["id"], now, seal(key, share))).rowcount
+                if inserted:
+                    saved = db.execute("SELECT cursor FROM vera_work_results WHERE call=?",
+                                       (row["id"],)).fetchone()
+                    if saved:
+                        enqueue_result(db, row["task"], saved[0], share["instructions"], now)
                 db.execute("""UPDATE vera_work_tasks SET state='answered',revision=revision+1,updated=?
                               WHERE id=? AND state!='answered'""", (now, row["task"]))
     return True
