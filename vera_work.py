@@ -17,7 +17,7 @@ from flask import jsonify, request
 
 from vera_cloud import DAY, record, schema as cloud_schema
 from vera_push import DEVICE_LIFETIME, credentials_configured, registry, valid_id
-from vera_auto import auto_schema, auto_policy, day_bounds, permitted, MAX_DAILY
+from vera_auto import auto_schema, auto_policy
 from vera_autowork import enqueue_result, install_routes as install_autowork_routes
 
 
@@ -323,7 +323,7 @@ def install_work_routes(app, owner_guard, throttle):
                     ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled,device=excluded.device,
                     deliver=excluded.deliver""", (int(enabled), chosen, int(deliver)))
             return jsonify(enabled=enabled, device_id=chosen, return_result=deliver,
-                           timezone="Asia/Taipei", start="10:00", end="24:00", daily_limit=MAX_DAILY)
+                           timezone="Asia/Taipei", start="00:00", end="24:00", daily_limit=None)
 
     @app.post("/api/v1/work/tasks/<uuid:task_id>/request-call")
     def source_request_call(task_id):
@@ -334,8 +334,6 @@ def install_work_routes(app, owner_guard, throttle):
         now = int(time.time())
         due = integer(data["due_at"], now, now + 7 * DAY)
         task_id = str(task_id)
-        if not permitted(due):
-            raise WorkError(400, "僅允許台灣時間 10:00 至 23:58 安排自動來電")
         with work_db() as db:
             enabled, device, deliver = auto_policy(db)
             if not enabled:
@@ -349,10 +347,6 @@ def install_work_routes(app, owner_guard, throttle):
                 raise WorkError(409, "工作已安排、已取消或已回傳")
             if not credentials_configured():
                 raise WorkError(503, "Firebase 發送尚未設定")
-            first, end = day_bounds(due)
-            if db.execute("SELECT COUNT(*) FROM vera_auto_requests WHERE due>=? AND due<?",
-                          (first, end)).fetchone()[0] >= MAX_DAILY:
-                raise WorkError(429, "已達每日自動聯繫上限")
             event = str(uuid4())
             activate_new_work(db, task_id, device, event, due, False, deliver, now)
             db.execute("INSERT INTO vera_auto_requests VALUES(?,?,?,?)", (task_id, event, due, device))

@@ -1,8 +1,7 @@
-"""Owner-controlled opt-in for source-requested VERA calls (Taiwan local time)."""
+"""Owner-controlled 24-hour VERA calls. Permission and device binding remain mandatory."""
 from datetime import datetime, timezone, timedelta
 
 TW = timezone(timedelta(hours=8))
-MAX_DAILY = 2
 
 
 def auto_schema(db):
@@ -20,12 +19,6 @@ def auto_policy(db):
     return (bool(row[0]), row[1], bool(row[2])) if row else (False, "", False)
 
 
-def permitted(stamp):
-    local = datetime.fromtimestamp(stamp, TW)
-    # Leave one minute before midnight for the existing 45-second FCM TTL.
-    return 10 <= local.hour and (local.hour, local.minute) < (23, 59)
-
-
 def day_bounds(stamp):
     local = datetime.fromtimestamp(stamp, TW)
     first = local.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -39,4 +32,4 @@ def dispatch_allowed(db, event, device, now):
     if not row:
         return True
     enabled, chosen, _ = auto_policy(db)
-    return enabled and device == chosen == row[0] and permitted(now)
+    return enabled and device == chosen == row[0]

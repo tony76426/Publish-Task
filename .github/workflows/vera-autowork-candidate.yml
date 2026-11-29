@@ -1,9 +1,19 @@
-name: VERA opt-in auto-work candidate (no deploy)
+name: VERA backend 24-hour calls & auto-work regression (no deploy)
 on:
+  push:
+    branches: [vera-mvp]
+    paths:
+      - 'vera_auto.py'
+      - 'vera_work.py'
+      - 'test_vera_work.py'
+      - 'vera_v3_ui.js'
+      - '.github/workflows/vera-autowork-candidate.yml'
   pull_request:
     branches: [vera-mvp]
     paths:
       - 'vera_autowork.py'
+      - 'vera_auto.py'
+      - 'test_vera_work.py'
       - 'vera_release_gate.py'
       - 'test_vera_release_gate.py'
       - 'vera_work.py'

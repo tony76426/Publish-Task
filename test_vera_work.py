@@ -269,19 +269,27 @@ class AutoCallTest(unittest.TestCase):
         return self.client.post(self.source_base+"/tasks/"+work["id"]+"/request-call",
                                 headers=self.source,json={"due_at":due})
 
-    def test_default_denial_window_limit_and_idempotency(self):
-        a,b,c = [self.submit("auto:"+str(i)).json for i in range(3)]
-        due = self.day+12*3600
-        self.assertEqual(self.request_call(a,due).status_code,403)
-        self.assertEqual(self.client.put(self.policy,headers=self.source,json={"enabled":True}).status_code,401)
+    def test_owner_gate_24h_unlimited_daily_and_idempotency(self):
+        from vera_auto import dispatch_allowed
+        tasks = [self.submit("auto:24h:"+str(i)).json for i in range(6)]
+        self.assertEqual(self.request_call(tasks[0], self.day + 3600).status_code, 403)
+        self.assertEqual(self.client.put(self.policy,headers=self.source,
+                         json={"enabled":True}).status_code,401)
         self.assertEqual(self.authorize().status_code,200)
-        self.assertEqual(self.request_call(a,self.day+9*3600).status_code,400)
-        self.assertEqual(self.request_call(a,self.day+23*3600+59*60).status_code,400)
-        first = self.request_call(a,due)
-        self.assertEqual(first.status_code,202)
-        self.assertEqual(self.request_call(a,due).json["event_id"],first.json["event_id"])
-        self.assertEqual(self.request_call(b,due).status_code,202)
-        self.assertEqual(self.request_call(c,due).status_code,429)
+        policy = self.client.get(self.policy,headers=self.auth).json
+        self.assertEqual((policy["start"], policy["end"]), ("00:00","24:00"))
+        self.assertIsNone(policy["daily_limit"])
+        times = [self.day + hour*3600 + minute*60
+                 for hour,minute in [(0,0),(1,5),(4,30),(9,0),(12,0),(23,59)]]
+        for task,due in zip(tasks,times):
+            first = self.request_call(task,due)
+            self.assertEqual(first.status_code,202,first.json)
+            self.assertEqual(self.request_call(task,due).json["event_id"],
+                             first.json["event_id"])
+            with work_db() as db:
+                self.assertTrue(dispatch_allowed(db,first.json["event_id"],self.device,due))
+                self.assertFalse(dispatch_allowed(db,first.json["event_id"],str(uuid4()),due))
+
 
     def test_revocation_cancels_queue_and_prevents_dispatch(self):
         self.assertEqual(self.authorize().status_code,200)

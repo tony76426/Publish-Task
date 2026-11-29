@@ -56,7 +56,7 @@
     </form>`);
   const autoCard = mount('settings', `
     <h2>ChatGPT 自動聯繫</h2>
-    <p>台灣時間每日 10:00–24:00；每日最多兩次，午夜前保留一分鐘安全緩衝。不影響手動安排。</p>
+    <p>已開放 24 小時來電，無每日次數上限。請先在本機授權，並保留通知、來電權限。</p>
     <label class="secretary-check"><input id="v3AutoEnable" type="checkbox"> 允許 ChatGPT 安排本機來電</label>
     <label class="secretary-check"><input id="v3AutoReturn" type="checkbox"> 自動回傳我明確給出的決策及指示</label>
     <div class="secretary-actions"><button id="v3AutoSave" type="button">儲存授權</button><button id="v3AutoRefresh" type="button" class="secondary">查詢狀態</button></div>
