@@ -31,7 +31,7 @@
 | vera_push.py | 原 FCM TTL 45 秒不變，只給完成通知增加可指定 24 小時 TTL |
 | vera_v3_ui.js | 進度、下一件、已收件提示、手動匯入、授權設定畫面 |
 | android/app/src/main/java/tw/vera/nexus/VeraMessagingService.java | 舊 vera_call 流程不變；新增一般工作完成通知，通知不含任何工作內容 |
-| android/app/build.gradle | 候選 versionCode 12 與 versionName 0.3.3-candidate；不修改簽署金鑰 |
+| android/app/build.gradle | 候選 versionCode 14 與 versionName 0.3.3-candidate；不修改簽署金鑰 |
 | test_vera_autowork.py（新增） | 測試預設關閉、權限、去重、敏感工作阻擋、模擬模型、模擬 FCM 與單向匯入 |
 | .github/workflows/vera-autowork-candidate.yml（新增） | 無正式憑證、無正式外部 API 的 mock CI；不部署 |
 | VERA-AUTOWORK-CHANGE-REPORT.md（本檔） | 明示已實作、未完成和後續驗收要求 |
