@@ -34,7 +34,7 @@ class ReleaseGateTest(unittest.TestCase):
                     db.execute("CREATE TABLE " + name + " (id INTEGER PRIMARY KEY)")
                     db.execute("INSERT INTO " + name + " VALUES(1)")
             with patch("vera_release_gate.PRODUCTION_DB", original), \
-                    patch("vera_release_gate.CHECKPOINT_DIR", backups), \\
+                    patch("vera_release_gate.CHECKPOINT_DIR", backups), \
                     patch.dict("os.environ", {
                         "VERA_PUSH_DB": str(original),
                         "VERA_DATA_KEY": Fernet.generate_key().decode("ascii")
