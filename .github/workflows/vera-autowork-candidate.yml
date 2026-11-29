@@ -4,6 +4,8 @@ on:
     branches: [vera-mvp]
     paths:
       - 'vera_autowork.py'
+      - 'vera_release_gate.py'
+      - 'test_vera_release_gate.py'
       - 'vera_work.py'
       - 'vera_app.py'
       - 'vera_push.py'
@@ -34,7 +36,7 @@ jobs:
         run: python -m pip install -r requirements-vera.txt
       - name: Python and JavaScript syntax
         run: |
-          python -m py_compile vera_app.py vera_work.py vera_autowork.py \
+          python -m py_compile vera_app.py vera_work.py vera_autowork.py vera_release_gate.py test_vera_release_gate.py \
             vera_push.py gunicorn.conf.py test_vera_autowork.py
           node --check vera_v3_ui.js
           node --check vera_cloud_ui.js
