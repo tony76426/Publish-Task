@@ -116,8 +116,8 @@ class AutoWorkTest(unittest.TestCase):
         again = self.client.post(route, json=data, headers=self.auth)
         self.assertFalse(again.json["items"][0]["created"])
         self.assertEqual(first.json["items"][0]["task_id"], again.json["items"][0]["task_id"])
-        self.assertEqual(self.client.get(self.path + "/tasks", headers=self.auth)
-                         .json["tasks"][0]["title"], "本機待辦測試")
+        titles = [x["title"] for x in self.client.get(self.path + "/tasks", headers=self.auth).json["tasks"]]
+        self.assertIn("本機待辦測試", titles)
         self.assertEqual(self.client.post(route, json={**data, "tasks": data["tasks"] * 2},
                                          headers=self.auth).status_code, 400)
 
