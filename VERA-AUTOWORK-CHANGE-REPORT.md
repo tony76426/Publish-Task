@@ -31,6 +31,18 @@
 | F 工作進度 | 現有 Render /app/v3 新增工作狀態、成果、研究來源、下一項、授權提示；頁面約每 8 秒刷新 | 真正 ChatGPT Sites 網頁 UI 原始碼未出現在此倉庫，沒有發佈或修改該 Site；仍待獨立串接驗收 |
 | H 本機雲端整合 | 預覽本機待辦、勾選並再次確認才匯入 Render；對相同本機 ID 去重，且保留手機原始資料 | 目前只是手動單向匯入，沒有自動雙向同步及衝突解決，不會偷傳私人工作 |
 
+## 既有 0.3.2 手機介面保留修正
+
+對使用者提供的 0.3.2 APK 與最初的候選包比對後，發現原版含 vera-apk-skin.css、vera-apk-skin.js 及原生來電人像；最初候選包未包含。為避免介面倒退，已從同倉庫的 feat/vera-apk-only-dashboard-skin-20261129 分支，將下列程式與資產完整帶入候選分支：
+
+- android/app/src/main/java/tw/vera/nexus/MainActivity.java（保留 APK 專用 WebView 樣式注入）
+- android/app/src/main/java/tw/vera/nexus/IncomingActivity.java（保留新版原生接聽畫面）
+- android/app/src/main/assets/vera-apk-skin.css（新增保留）
+- android/app/src/main/assets/vera-apk-skin.js（新增保留）
+- android/app/src/main/res/drawable-nodpi/vera_portrait.webp（新增保留二進位資產）
+
+原 FCM 來電流程與原本的樣式不應因新增自動工作而退回舊版；但合併後的畫面仍須手機人工驗收，不能只依編譯通過宣稱一致。工作完成通知另位於 VeraMessagingService.java，未覆寫上述 MainActivity 與 IncomingActivity 的來電事件處理。
+
 ## 修改檔案
 
 | 檔案 | 作用 |
