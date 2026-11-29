@@ -5,7 +5,7 @@
     queued: '等待發送', sending: '發送中', fcm_accepted: 'Firebase 已受理',
     received: '手機已收到', ringing: '已顯示來電', accepted: '已接聽',
     declined: '已拒絕', missed: '未接', quiet: '勿擾時段', busy: '手機忙線中',
-    blocked: '通知未授權', failed: '發送失敗', cancelled: '已取消',
+    blocked: '通知未授權', failed: '發送失敗', cancelled: '已取消', expired: '逾期跳過（未來電）',
     send_unknown: '發送未獲確認', unconfirmed: '尚無手機回執',
   };
   const fixes = {
@@ -99,7 +99,7 @@
     text('cloudFirebase', native ? label(info.configured, 'APK 已載入 Firebase 設定', 'APK 缺少 Firebase 設定') : '需使用新版 Android APK');
     text('cloudApkVersion', ({7: '0.1.6', 8: '0.2.0', 9: '0.2.1', 10: '0.3.0', 11: '0.3.0'})[window.VeraAndroid?.apkVersion?.()] || '網頁或未知版本');
     text('cloudNotifications', native ? label(info.notifications, '通知已允許', '需要允許通知') : '僅 Android 支援');
-    text('cloudFullscreen', native ? label(info.fullscreen && reminderState().fullscreen, '全螢幕來電已允許', '使用一般通知') : '僅 Android 支援');
+    text('cloudFullscreen', native ? (info.fullscreen ? (reminderState().fullscreen ? '系統允許・鎖屏模式已設定（仍需實機測試）' : '系統允許，但尚未在來電規則勾選鎖屏') : '系統未允許全螢幕通知；僅一般通知') : '僅 Android 支援');
     const notificationDiagnostics = native ? reminderState() : {};
     if (notificationDiagnostics.lastNotificationFailure) {
       text('cloudNotice', 'Android 通知失敗原因：' + notificationDiagnostics.lastNotificationFailure);
@@ -113,6 +113,7 @@
     $('cloudTest').disabled = !canEnroll;
     $('cloudDisable').disabled = !info.enabled;
     $('cloudAllow').disabled = !native;
+    $('cloudLockscreen').disabled = !native;
     $('cloudSchedule').disabled = true;
     renderCalls();
     const taskSelect = $('cloudTask');
@@ -162,6 +163,22 @@
   };
   $('cloudDisable').onclick = () => { window.VeraAndroid?.disablePush?.(); setTimeout(refresh, 700); };
   $('cloudAllow').onclick = () => $('notificationPermission').click();
+  $('cloudLockscreen').onclick = () => {
+    if (!window.VeraAndroid?.requestFullscreen) {
+      text('cloudNotice', '鎖屏權限設定僅支援 Android APK。');
+      return;
+    }
+    if (!local().fullscreen) {
+      window.VeraAndroid.requestFullscreen();
+      text('cloudNotice', '請在 Android 系統允許 VERA 全螢幕通知，返回 App 後再設定鎖屏來電。');
+      return;
+    }
+    document.querySelector('button[data-page="settings"]')?.click();
+    const preference = $('fullEnabled');
+    preference?.closest('details')?.setAttribute('open', '');
+    preference?.scrollIntoView({behavior:'smooth',block:'center'});
+    text('cloudNotice', '系統已允許全螢幕通知；還需勾選「允許已設定的來電在鎖屏顯示全螢幕」並儲存。');
+  };
   $('cloudRefresh').onclick = refresh;
 
   $('cloudForm').onsubmit = async event => {

@@ -1,0 +1,67 @@
+name: VERA Phase 2 Android background acceptance (candidate only)
+on:
+  push:
+    branches: [fix/vera-phase2-overdue-background-20261129]
+  pull_request:
+    branches: [vera-mvp]
+    paths:
+      - 'android/**'
+      - 'vera_cloud_ui.js'
+      - 'vera_ui.html'
+      - '.github/workflows/vera-phase2-android.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install existing Python runtime
+        run: pip install -r requirements-vera.txt
+      - name: Backend regression and JS syntax (isolated mocks)
+        run: |
+          python -m unittest -v test_vera_push test_vera_cloud test_vera_work
+          node --check vera_cloud_ui.js
+          node --check vera_v3_ui.js
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android alarm freshness boundary tests (no device)
+        run: |
+          mkdir -p "$RUNNER_TEMP/vera-java"
+          javac -d "$RUNNER_TEMP/vera-java" \
+            android/app/src/main/java/tw/vera/nexus/ReminderFreshness.java \
+            android/qa/tw/vera/nexus/ReminderFreshnessTest.java
+          java -cp "$RUNNER_TEMP/vera-java" tw.vera.nexus.ReminderFreshnessTest
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Android SDK 35
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Debug compile only; never publish or sign a release
+        env:
+          VERA_FIREBASE_ANDROID_CONFIG: ${{ vars.VERA_FIREBASE_ANDROID_CONFIG }}
+        run: |
+          if [[ -n "$VERA_FIREBASE_ANDROID_CONFIG" ]]; then
+            printf '%s' "$VERA_FIREBASE_ANDROID_CONFIG" > android/app/google-services.json
+            echo 'Firebase client config available (not printing contents)'
+          else
+            echo '::notice::Firebase Android config absent: APK cannot receive remote FCM'
+          fi
+          cd android
+          gradle --no-daemon :app:assembleDebug
+          test -s app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VERA-Phase2-Debug-Candidate-NOT-RELEASE
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 3
