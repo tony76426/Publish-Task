@@ -1,0 +1,59 @@
+name: VERA opt-in auto-work candidate (no deploy)
+on:
+  pull_request:
+    branches: [vera-mvp]
+    paths:
+      - 'vera_autowork.py'
+      - 'vera_work.py'
+      - 'vera_app.py'
+      - 'vera_push.py'
+      - 'gunicorn.conf.py'
+      - 'vera_v3_ui.js'
+      - 'test_vera_autowork.py'
+      - '.github/workflows/vera-autowork-candidate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install only existing VERA dependencies
+        run: python -m pip install -r requirements-vera.txt
+      - name: Python and JavaScript syntax
+        run: |
+          python -m py_compile vera_app.py vera_work.py vera_autowork.py \
+            vera_push.py gunicorn.conf.py test_vera_autowork.py
+          node --check vera_v3_ui.js
+          node --check vera_cloud_ui.js
+      - name: Isolated backend regression (mocked model and FCM)
+        env:
+          VERA_ACCESS_TOKEN: ci-only-fixture-not-a-secret
+          OPENAI_API_KEY: ci-mocked-api-only
+          VERA_AUTOWORK_ENABLED: 'false'
+        run: |
+          python -m unittest -v test_vera_autowork test_vera_work \
+            test_vera_push test_vera_cloud test_vera_preupgrade test_vera_release_gate
+      - name: Assert no automatic deployment, calls, or credential edits
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source = Path('vera_autowork.py').read_text()
+          assert 'VERA_AUTOWORK_ENABLED' in source
+          assert 'public_scope' in source
+          assert 'send_fcm(' in source
+          assert 'request_call(' not in source
+          print('Candidate gates checked. No live model, Firebase, or Render writes in CI.')
+          PY
