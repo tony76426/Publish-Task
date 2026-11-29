@@ -2,6 +2,16 @@
 
 日期：2026-11-29。基準：vera-mvp；候選分支：feat/vera-autowork-safe-20261129。
 
+## 2026-11-29 GitHub CI 與 APK 實際驗證
+
+- 候選版後端 CI：39 項 unittest 均通過（包含 6 項新增安全測試）、Python 編譯及 Node 語法驗證完成。
+- Android CI：27 項既有後端回歸測試、Java 提醒時效邊界測試、Gradle Android Debug assemble 均成功。CI 報告有提供 Firebase Android client 設定；**這仍不代表手機推播或背景來電已完成實機驗收**。
+- 原先提供的 APK：package=tw.vera.nexus、versionName=0.3.2、versionCode=13，簽署憑證 SHA-256 為 09c4e9e29ed765828698205da9daecb2b4480a895f5046a4ee8c51afd5c1c523。
+- 本 PR GitHub Actions 產出的 Debug APK：package=tw.vera.nexus、versionName=0.3.3-candidate、versionCode=14，簽署憑證 SHA-256 為 65257db33030d8224a91696891c80e299403ebb8bb99af0f41955276ec07a607。
+- **結論：兩份 APK 簽章不同，候選 Debug APK 不可直接覆蓋現有手機版本。** 未取得原 APK 的相同簽署私鑰之前，不可承諾無損升級。不要為了安裝候選版先解除安裝原版，以免遺失本機資料。
+- 舊來電與 Firebase 設定未變更，但新增成果通知需要新 APK，實機測試、同金鑰正式簽署後才可能更新。候選 APK 僅作隔離 QA。
+- A 的前置條件：原來電須設定 return_result=true，摘要產生經證據檢查的明確 instructions，工作專案須明確分類為公開旅遊／研究，且環境及本人 policy 均啟用。未達成任一條件不會自行執行工作。
+
 ## 不得變更事項
 
 - 本次僅建立隔離分支與候選 PR；不得合併、部署 Render、重新發布 Sites、寫入正式資料、發起來電或寄信。
