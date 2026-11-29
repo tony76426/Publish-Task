@@ -99,7 +99,7 @@
     text('cloudFirebase', native ? label(info.configured, 'APK 已載入 Firebase 設定', 'APK 缺少 Firebase 設定') : '需使用新版 Android APK');
     text('cloudApkVersion', ({7: '0.1.6', 8: '0.2.0', 9: '0.2.1', 10: '0.3.0', 11: '0.3.0'})[window.VeraAndroid?.apkVersion?.()] || '網頁或未知版本');
     text('cloudNotifications', native ? label(info.notifications, '通知已允許', '需要允許通知') : '僅 Android 支援');
-    text('cloudFullscreen', native ? label(info.fullscreen && reminderState().fullscreen, '全螢幕來電已允許', '使用一般通知') : '僅 Android 支援');
+    text('cloudFullscreen', native ? (info.fullscreen ? (reminderState().fullscreen ? '系統允許・鎖屏模式已設定（仍需實機測試）' : '系統允許，但尚未在來電規則勾選鎖屏') : '系統未允許全螢幕通知；僅一般通知') : '僅 Android 支援');
     const notificationDiagnostics = native ? reminderState() : {};
     if (notificationDiagnostics.lastNotificationFailure) {
       text('cloudNotice', 'Android 通知失敗原因：' + notificationDiagnostics.lastNotificationFailure);
@@ -113,6 +113,7 @@
     $('cloudTest').disabled = !canEnroll;
     $('cloudDisable').disabled = !info.enabled;
     $('cloudAllow').disabled = !native;
+    $('cloudLockscreen').disabled = !native;
     $('cloudSchedule').disabled = true;
     renderCalls();
     const taskSelect = $('cloudTask');
@@ -162,6 +163,10 @@
   };
   $('cloudDisable').onclick = () => { window.VeraAndroid?.disablePush?.(); setTimeout(refresh, 700); };
   $('cloudAllow').onclick = () => $('notificationPermission').click();
+  $('cloudLockscreen').onclick = () => {
+    if (window.VeraAndroid?.requestFullscreen) window.VeraAndroid.requestFullscreen();
+    else text('cloudNotice', '鎖屏權限設定僅支援 Android APK。');
+  };
   $('cloudRefresh').onclick = refresh;
 
   $('cloudForm').onsubmit = async event => {
