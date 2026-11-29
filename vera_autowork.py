@@ -20,7 +20,8 @@ PUBLIC_PROJECTS = {"公開研究", "旅遊", "旅遊規劃", "public-research", 
 SENSITIVE = re.compile(
     r"(?:@|(?:\+886|09\d{2})[- ]?\d{3}[- ]?\d{3}|身分證|護照|病歷|病情|"
     r"案件|當事人|客戶|訴訟|法院|判決|律師|事務所|密碼|憑證|token|"
-    r"金鑰|信用卡|銀行|帳號|薪資|Gmail|個資|私人郵件|電話號碼)",
+    r"金鑰|信用卡|銀行|帳號|薪資|Gmail|個資|私人郵件|電話號碼|"
+    r"住址|地址|家庭住址|生日|出生年月|身體狀況|保單|病人|醫院)",
     re.IGNORECASE,
 )
 MAX_DAILY = 3
@@ -40,7 +41,9 @@ def schema(db):
         state TEXT NOT NULL, created INTEGER NOT NULL, changed INTEGER NOT NULL,
         next_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
         lease TEXT, outcome TEXT, error TEXT NOT NULL DEFAULT '',
-        notified INTEGER NOT NULL DEFAULT 0)""")
+        notified INTEGER NOT NULL DEFAULT 0,
+        notify_attempts INTEGER NOT NULL DEFAULT 0,
+        notify_next INTEGER NOT NULL DEFAULT 0)""")
     db.execute("CREATE INDEX IF NOT EXISTS vera_exec_due ON vera_exec_jobs(state,next_at)")
 
 
@@ -157,8 +160,13 @@ def process_once(log, now=None):
         completed = db.execute(
             "SELECT COUNT(*) FROM vera_exec_jobs WHERE state='done' AND changed>=?",
             (now - 86400,)).fetchone()[0]
-        if completed >= MAX_DAILY:
+        attempts_today = db.execute(
+            "SELECT COALESCE(SUM(attempts),0) FROM vera_exec_jobs WHERE changed>=?",
+            (now - 86400,)).fetchone()[0]
+        if completed >= MAX_DAILY or attempts_today >= MAX_DAILY * 3:
             return False
+        db.execute("""UPDATE vera_exec_jobs SET state='failed',error='worker_timeout',lease=NULL
+            WHERE state='running' AND attempts>=3 AND next_at<=?""", (now,))
         row = db.execute("""SELECT * FROM vera_exec_jobs
             WHERE state IN ('queued','running') AND next_at<=? AND attempts<3
             ORDER BY created,id LIMIT 1""", (now,)).fetchone()
@@ -211,8 +219,10 @@ def notify_once(log):
         enabled, _, notify, device = policy(db)
         if not enabled or not notify or not device or not credentials_configured():
             return False
-        row = db.execute("""SELECT id,task FROM vera_exec_jobs
-            WHERE state='done' AND notified=0 ORDER BY changed LIMIT 1""").fetchone()
+        now = int(time.time())
+        row = db.execute("""SELECT id,task,notify_attempts FROM vera_exec_jobs
+            WHERE state='done' AND notified=0 AND notify_attempts<3
+              AND notify_next<=? ORDER BY changed LIMIT 1""", (now,)).fetchone()
         if not row:
             return False
         registration = db.execute("""SELECT token FROM devices
@@ -221,12 +231,20 @@ def notify_once(log):
             return False
         next_item = next_work(db, cipher(), unseal, row["task"])
         job_id, fcm_token, has_next = row["id"], registration[0], bool(next_item)
+        attempts = row["notify_attempts"] + 1
+        db.execute("""UPDATE vera_exec_jobs SET notify_attempts=notify_attempts+1,
+            notify_next=? WHERE id=? AND notified=0""",
+            (now + 60 * 2 ** (attempts - 1), job_id))
     try:
         send_fcm(fcm_token, {"type": "vera_work_done", "job_id": job_id,
                              "has_next": "true" if has_next else "false"},
                  ttl_seconds=86400)
     except Exception as exc:
         log.warning("VERA result notification failed: %s", type(exc).__name__)
+        if attempts >= 3:
+            with work_db() as db:
+                db.execute("UPDATE vera_exec_jobs SET notified=2 WHERE id=? AND notified=0",
+                           (job_id,))
         return False
     with work_db() as db:
         db.execute("UPDATE vera_exec_jobs SET notified=1 WHERE id=? AND notified=0", (job_id,))
@@ -299,7 +317,9 @@ def install_routes(app, authorized, work_db, cipher, seal, unseal,
                     "task_id": row["task"], "title": task_json(key, task)["title"] if task else "",
                     "state": row["state"], "created_at": row["created"], "changed_at": row["changed"],
                     "attempts": row["attempts"], "error": row["error"],
-                    "notified": bool(row["notified"]), "result": result})
+                    "notified": row["notified"] == 1,
+                    "notification_state": {0:"pending",1:"sent",2:"failed"}.get(row["notified"], "unknown"),
+                    "result": result})
             next_item = next_work(db, key, unseal, "")
         return jsonify(jobs=output, next_task=next_item)
 
