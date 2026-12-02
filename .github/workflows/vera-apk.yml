@@ -22,6 +22,11 @@ on:
       - 'requirements-vera.txt'
       - 'vera_ui.html'
       - '.github/workflows/vera-apk.yml'
+  pull_request:
+    branches: [vera-mvp]
+    paths:
+      - 'android/**'
+      - '.github/workflows/vera-apk.yml'
   workflow_dispatch:
     inputs:
       publish:
@@ -31,7 +36,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: vera-apk
+  group: vera-apk-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -39,6 +44,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -98,14 +105,40 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Read expected Android version
+        env:
+          PUBLISH: ${{ inputs.publish == true }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          source = Path("android/app/build.gradle").read_text()
+          codes = re.findall(r"(?m)^\s*versionCode\s+([1-9][0-9]*)\s*$", source)
+          names = re.findall(r"""(?m)^\s*versionName\s+['"]([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)['"]\s*$""", source)
+          if len(codes) != 1 or len(names) != 1:
+              raise SystemExit("::error::Expected exactly one literal versionCode and versionName in android/app/build.gradle")
+          code, version = codes[0], names[0]
+          if int(code) > 2100000000:
+              raise SystemExit("::error::versionCode is outside Android supported range")
+          if os.environ["PUBLISH"] == "true":
+              if os.environ["GITHUB_EVENT_NAME"] != "workflow_dispatch" or os.environ["GITHUB_REF"] != "refs/heads/vera-mvp":
+                  raise SystemExit("::error::Release signing is allowed only for manual vera-mvp builds")
+              if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or int(code) < 10:
+                  raise SystemExit("::error::Official upgrades require a stable x.y.z version and versionCode >= 10")
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              env.write(f"VERA_EXPECTED_VERSION_CODE={code}\nVERA_EXPECTED_VERSION_NAME={version}\n")
+          print(f"Expected APK version: {version} (versionCode {code})")
+          PY
       - name: Build APK
         env:
           VERA_FIREBASE_ANDROID_CONFIG: ${{ vars.VERA_FIREBASE_ANDROID_CONFIG }}
           PUBLISH: ${{ inputs.publish == true }}
-          KEYSTORE_B64: ${{ secrets.VERA_SIGNING_KEYSTORE_BASE64 }}
-          VERA_SIGNING_STORE_PASSWORD: ${{ secrets.VERA_SIGNING_STORE_PASSWORD }}
-          VERA_SIGNING_ALIAS: ${{ secrets.VERA_SIGNING_ALIAS }}
-          VERA_SIGNING_KEY_PASSWORD: ${{ secrets.VERA_SIGNING_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/vera-mvp' && inputs.publish == true && secrets.VERA_SIGNING_KEYSTORE_BASE64 || '' }}
+          VERA_SIGNING_STORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/vera-mvp' && inputs.publish == true && secrets.VERA_SIGNING_STORE_PASSWORD || '' }}
+          VERA_SIGNING_ALIAS: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/vera-mvp' && inputs.publish == true && secrets.VERA_SIGNING_ALIAS || '' }}
+          VERA_SIGNING_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/vera-mvp' && inputs.publish == true && secrets.VERA_SIGNING_KEY_PASSWORD || '' }}
         working-directory: android
         run: |
           if [[ -n "$VERA_FIREBASE_ANDROID_CONFIG" ]]; then
@@ -133,27 +166,72 @@ jobs:
         env:
           PUBLISH: ${{ inputs.publish == true }}
           EXPECTED_SIGNER: ${{ vars.VERA_UPGRADE_CERT_SHA256 }}
+        shell: bash
         run: |
-          signer="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs VERA-Nexus.apk | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')"
-          test -n "$signer"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging VERA-Nexus.apk > "$RUNNER_TEMP/vera-manifest.txt"
-          grep -q "package: name='tw.vera.nexus' versionCode='11' versionName='0.3.0'" "$RUNNER_TEMP/vera-manifest.txt"
-          sha256sum VERA-Nexus.apk > VERA-Nexus.apk.sha256
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          test -s VERA-Nexus.apk || fail "APK missing or empty"
+          certs="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs VERA-Nexus.apk)" || fail "APK signature verification failed"
+          signer="$(printf '%s\n' "$certs" | awk '/^Signer #1 certificate SHA-256 digest:/ {print tolower($NF)}')"
+          [[ "$signer" =~ ^[a-f0-9]{64}$ ]] || fail "APK signer SHA-256 digest missing or malformed"
+          echo "APK signature verified"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging VERA-Nexus.apk > "$RUNNER_TEMP/vera-manifest.txt" || fail "Cannot read APK manifest"
           if [[ "$PUBLISH" == true ]]; then
-            test "$GITHUB_REF" = 'refs/heads/vera-mvp'
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/vera-mvp ]] || fail "Unexpected release context"
             if [[ -z "$EXPECTED_SIGNER" ]]; then
               EXPECTED_SIGNER=090145966eb3fa965d896e9ff7dcff09d54b418349b11ba8639a2ffcce41be4e
             fi
-            test "$signer" = "${EXPECTED_SIGNER,,}"
-            printf '{"package":"tw.vera.nexus","version":"0.3.0","version_code":11,"firebase":true,"signer_sha256":"%s","apk_sha256":"%s"}\n' "$signer" "$(cut -d ' ' -f 1 VERA-Nexus.apk.sha256)" > vera-release.json
+            [[ "$signer" == "${EXPECTED_SIGNER,,}" ]] || fail "APK upgrade signer does not match the pinned certificate"
+            echo "Pinned upgrade signer verified"
           fi
+          sha256sum VERA-Nexus.apk > VERA-Nexus.apk.sha256
+          sha256sum -c VERA-Nexus.apk.sha256 || fail "APK checksum verification failed"
+          python - "$signer" <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          badging = (Path(os.environ["RUNNER_TEMP"]) / "vera-manifest.txt").read_text()
+          lines = [line for line in badging.splitlines() if line.startswith("package: ")]
+          if len(lines) != 1:
+              raise SystemExit("::error::Expected exactly one APK package record")
+          fields = dict(re.findall(r"([A-Za-z][A-Za-z0-9_]*)='([^']*)'", lines[0]))
+          expected = {
+              "name": "tw.vera.nexus",
+              "versionCode": os.environ["VERA_EXPECTED_VERSION_CODE"],
+              "versionName": os.environ["VERA_EXPECTED_VERSION_NAME"],
+          }
+          for key, value in expected.items():
+              actual = fields.get(key)
+              if actual != value:
+                  raise SystemExit(f"::error::APK {key} mismatch: expected {value!r}, got {actual!r}")
+              print(f"APK {key} verified: {actual}")
+          metadata = {
+              "package": fields["name"],
+              "version": fields["versionName"],
+              "version_code": int(fields["versionCode"]),
+              "firebase": Path("android/app/google-services.json").is_file(),
+              "signer_sha256": sys.argv[1],
+              "apk_sha256": Path("VERA-Nexus.apk.sha256").read_text().split()[0],
+          }
+          if os.environ["PUBLISH"] == "true":
+              if not metadata["firebase"]:
+                  raise SystemExit("::error::Release requires Firebase Android configuration")
+              Path("vera-release.json").write_text(json.dumps(metadata) + "\n")
+          else:
+              Path("vera-build.json").write_text(json.dumps(metadata) + "\n")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: VERA-Nexus-APK
+          if-no-files-found: error
           path: |
             VERA-Nexus.apk
             VERA-Nexus.apk.sha256
             vera-release.json
+            vera-build.json
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref_name == 'vera-mvp'
     needs: build
@@ -170,9 +248,11 @@ jobs:
         run: |
           sha256sum -c VERA-Nexus.apk.sha256
           test -s vera-release.json
-          tag="vera-nexus-v0.3.0-fcm-${GITHUB_RUN_NUMBER}-r${GITHUB_RUN_ATTEMPT}"
+          version="$(python3 -c 'import json; print(json.load(open("vera-release.json"))["version"])')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::Invalid stable release version'; exit 1; }
+          tag="vera-nexus-v${version}-fcm-${GITHUB_RUN_NUMBER}-r${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" VERA-Nexus.apk VERA-Nexus.apk.sha256 vera-release.json \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "VERA Nexus 0.3.0" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "VERA Nexus $version" \
             --notes-file - <<'EOF'
           Firebase client config embedded. Uses the verified VERA APK signer.
           Includes the secretary workspace, task exchange, automatic call summaries, and private cloud memory.
