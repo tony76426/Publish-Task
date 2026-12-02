@@ -34,12 +34,12 @@ update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)u
 const settings=$('settings');if(!settings)return;
 const panel=document.createElement('div');panel.className='card skin-setup';
 const title=document.createElement('h2');title.textContent='一鍵完成基本設定';
-const intro=document.createElement('p');intro.textContent='驗證後端、保存登入、開啟自動重連、依目前時間設定每日提醒、通知／準時提醒／鎖屏授權與推播註冊。Android 權限仍須本人確認，不會安排測試來電。';
+const intro=document.createElement('p');intro.textContent='驗證後端、保存登入、開啟自動重連、依目前時間設定每日提醒、通知／準時提醒／鎖屏授權、推播註冊與 ChatGPT 安排本機來電。Android 權限及伺服器授權仍須本人確認，不會安排測試來電。';
 const status=document.createElement('p');status.className='skin-setup-status';status.setAttribute('role','status');
 const feedback=document.createElement('p');feedback.setAttribute('role','status');
 let busy=false,consented=false;
-function state(){const r=read('reminderStatus'),c=read('cloudDevice'),verified=$('connectionPill')?.classList.contains('ok');return {r,c,verified,registered:c.enabled&&$('cloudDevice')?.textContent==='此手機已註冊'};}
-function refresh(){const {r,c,verified,registered}=state();status.textContent=['連線 '+(verified?'已驗證':'待驗證'),'通知 '+(r.notifications?'已允許':'待授權'),'準時 '+(r.exact?'已允許':'待授權'),'鎖屏 '+(r.fullAllowed&&r.fullscreen?'已設定':'待確認'),'每日 '+(r.enabled?'已啟用':'未啟用'),'推播 '+(registered?'已註冊':c.enabled?'待伺服器確認':'未註冊')].join(' · ');}
+function state(){const r=read('reminderStatus'),c=read('cloudDevice'),verified=$('connectionPill')?.classList.contains('ok');return {r,c,verified,registered:c.enabled&&$('cloudDevice')?.textContent==='此手機已註冊',autoAllowed:$('v3AutoStatus')?.textContent==='本機已授權'};}
+function refresh(){const {r,c,verified,registered,autoAllowed}=state();status.textContent=['連線 '+(verified?'已驗證':'待驗證'),'通知 '+(r.notifications?'已允許':'待授權'),'準時 '+(r.exact?'已允許':'待授權'),'鎖屏 '+(r.fullAllowed&&r.fullscreen?'已設定':'待確認'),'每日 '+(r.enabled?'已啟用':'未啟用'),'推播 '+(registered?'已註冊':c.enabled?'待伺服器確認':'未註冊'),'ChatGPT 來電 '+(autoAllowed?'本機已授權':'待確認')].join(' · ');}
 const wait=(test,ms=9000)=>new Promise(resolve=>{const t=Date.now();const check=()=>{if(test())resolve(true);else if(Date.now()-t>=ms)resolve(false);else setTimeout(check,300);};check();});
 async function run(){if(busy)return;busy=true;start.disabled=true;try{
 let {r,c,verified}=state();
@@ -56,7 +56,15 @@ if(!r.enabled){const time=$('dailyTime')?.value;if(!time||!confirm('啟用每日
 c=read('cloudDevice');if(!c.configured){feedback.textContent='此 APK 尚未載入 Firebase，無法註冊推播。';return;}
 goto('cloud');await wait(()=>$('cloudEnable')&&!$('cloudEnable').disabled,8000);
 if(!state().registered){$('cloudEnable')?.click();await wait(()=>read('cloudDevice').enabled,12000);window.veraRefreshCloud?.();await wait(()=>state().registered,12000);}
-goto('settings','veraSetupStart');feedback.textContent=state().registered?'基本設定已完成；實際來電仍需測試。':'推播尚未確認，請查看雲端頁。';
+goto('settings','veraSetupStart');
+if(!state().registered){feedback.textContent='推播尚未確認，請查看雲端頁。';return;}
+const auto=$('v3AutoEnable'),autoStatus=$('v3AutoStatus'),autoSave=$('v3AutoSave');
+if(!auto||!autoStatus||!autoSave||!$('v3AutoRefresh')){feedback.textContent='推播已註冊；目前後端頁面未提供 ChatGPT 自動聯繫授權，請人工確認。';return;}
+autoStatus.textContent='重新查詢中…';$('v3AutoRefresh').click();
+if(!await wait(()=>['本機已授權','另一裝置已授權','未開啟自動聯繫'].includes(autoStatus.textContent),12000)){feedback.textContent='推播已註冊；ChatGPT 自動聯繫狀態未能確認。';return;}
+if(!state().autoAllowed){if(autoStatus.textContent==='另一裝置已授權'&&!confirm('目前另一部裝置已授權，是否改為本機？')){feedback.textContent='保留原裝置的 ChatGPT 聯繫授權。';return;}
+auto.checked=true;autoSave.click();await wait(()=>state().autoAllowed,12000);}
+feedback.textContent=state().autoAllowed?'基本設定已完成；實際來電仍需測試。':'推播已註冊；ChatGPT 安排來電尚未授權，可於下方設定。';
 }catch(_){feedback.textContent='設定尚未完成，請返回原設定頁確認。';}finally{busy=false;start.disabled=false;refresh();}}
 const start=button('一鍵設定／繼續設定','settings',()=>{if(!consented){if(!confirm('開始整合設定？會使用既有連線、啟用提醒與推播；不會清除資料。'))return;consented=true;}void run();},'skin-setup-start');start.id='veraSetupStart';
 panel.append(title,intro,start,status,feedback);settings.prepend(panel);refresh();
