@@ -240,14 +240,14 @@ public class MainActivity extends Activity {
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=SAVE_BACKUP&&request!=OPEN_BACKUP)return;try{if(result!=RESULT_OK||data==null||data.getData()==null)return;Uri u=data.getData();if(request==SAVE_BACKUP){if(pendingBackup==null)throw new java.io.IOException("empty");try(java.io.OutputStream out=getContentResolver().openOutputStream(u,"wt")){if(out==null)throw new java.io.IOException("file");out.write(pendingBackup.getBytes(StandardCharsets.UTF_8));}Toast.makeText(this,"已儲存 VERA 備份檔",Toast.LENGTH_LONG).show();}else{java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();try(java.io.InputStream in=getContentResolver().openInputStream(u)){if(in==null)throw new java.io.IOException("file");byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){if(out.size()+n>3000000)throw new java.io.IOException("too large");out.write(buffer,0,n);}}String raw=new String(out.toByteArray(),StandardCharsets.UTF_8);if(web!=null)web.evaluateJavascript("window.veraRestoreBackup && window.veraRestoreBackup("+org.json.JSONObject.quote(raw)+")",null);}}catch(Exception e){Toast.makeText(this,"備份操作失敗，請檢查檔案",Toast.LENGTH_LONG).show();}finally{if(request==SAVE_BACKUP)pendingBackup=null;}}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){
   super.onRequestPermissionsResult(r,p,g);
-  if(r==42){if(web!=null)web.evaluateJavascript("window.veraRefreshReminder && window.veraRefreshReminder()",null);return;}
+  if(r==42){if(web!=null)web.evaluateJavascript("window.veraRefreshReminder && window.veraRefreshReminder(); window.veraSetupRefresh && window.veraSetupRefresh()",null);return;}
   if(r!=41)return;
   requestingMic=false;
   if(pending!=null){PermissionRequest req=pending;pending=null;
    if(micGranted())req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else req.deny();}
   if(web!=null)web.evaluateJavascript("window.veraPermissionChanged && window.veraPermissionChanged("+(micGranted()?"true":"false")+")",null);
  }
- @Override protected void onResume(){super.onResume();PushEnrollment.refresh(this);if(web!=null)web.evaluateJavascript("window.veraRefreshReminder && window.veraRefreshReminder(); window.veraReadReminder && window.veraReadReminder()",null);}
+ @Override protected void onResume(){super.onResume();PushEnrollment.refresh(this);if(web!=null)web.evaluateJavascript("window.veraRefreshReminder && window.veraRefreshReminder(); window.veraReadReminder && window.veraReadReminder(); window.veraSetupRefresh && window.veraSetupRefresh()",null);}
  @Override protected void onStop(){super.onStop();ReminderReceiver.inCall=false;if(web!=null&&!requestingMic)web.evaluateJavascript("window.veraBackground && window.veraBackground()",null);}
  @Override protected void onDestroy(){if(pending!=null){pending.deny();pending=null;}if(web!=null){web.removeJavascriptInterface("VeraAndroid");web.destroy();web=null;}super.onDestroy();}
 }

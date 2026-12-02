@@ -92,6 +92,17 @@ jobs:
           node --check vera_cloud_ui.js
           node --check vera_v3_ui.js
           node --check android/app/src/main/assets/vera-apk-skin.js
+      - name: Verify opaque portrait asset and drawing regression
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          source=Path('android/app/src/main/java/tw/vera/nexus/IncomingActivity.java').read_text()
+          asset=Path('android/app/src/main/res/drawable-nodpi/vera_portrait.webp').read_bytes()
+          assert hashlib.sha256(asset).hexdigest() == '5206a7b75623d738cc439c5d1b23094c3f7b6399339632fb76e302f2e5a005f2', 'Reference portrait bytes changed'
+          assert 'portraitPaint.setAlpha(255)' in source and 'cy+radius), portraitPaint)' in source, 'Bitmap must use its own opaque paint'
+          print('Reference portrait and opaque bitmap draw verified')
+          PY
           node --test sites/vera-bridge/worker.test.mjs
           node --test test_vera_backup.mjs
       - uses: actions/setup-java@v4
