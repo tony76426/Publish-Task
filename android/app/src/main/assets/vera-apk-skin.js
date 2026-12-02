@@ -54,10 +54,11 @@ if($('autoReconnect')&&!$('autoReconnect').checked){$('autoReconnect').checked=t
 r=read('reminderStatus');
 if(!r.enabled){const time=$('dailyTime')?.value;if(!time||!confirm('啟用每日工作彙報 '+time+'？')){feedback.textContent='尚未啟用每日提醒；你可以稍後設定。';return;}$('enableDaily')?.click();if(!read('reminderStatus').enabled){feedback.textContent='本機提醒未成功排程，請檢查設定。';return;}}
 c=read('cloudDevice');if(!c.configured){feedback.textContent='此 APK 尚未載入 Firebase，無法註冊推播。';return;}
-goto('cloud');await wait(()=>$('cloudEnable')&&!$('cloudEnable').disabled,8000);
-if(!state().registered){$('cloudEnable')?.click();await wait(()=>read('cloudDevice').enabled,12000);window.veraRefreshCloud?.();await wait(()=>state().registered,12000);}
+goto('cloud');
+if(!await wait(()=>$('cloudEnable')&&!$('cloudEnable').disabled,12000)){goto('settings','veraSetupStart');feedback.textContent='雲端註冊尚不可用：請確認網路、Firebase 設定、登入與通知權限。';return;}
+if(!state().registered){$('cloudEnable').click();feedback.textContent='正在等待 Firebase 裝置與後端註冊確認…';let lastPoll=0;await wait(()=>{if(state().registered)return true;if(Date.now()-lastPoll>=4000){lastPoll=Date.now();window.veraRefreshCloud?.();}return false;},55000);}
 goto('settings','veraSetupStart');
-if(!state().registered){feedback.textContent='推播尚未確認，請查看雲端頁。';return;}
+if(!state().registered){feedback.textContent='Firebase 註冊尚未獲後端確認；請到雲端頁重新整理或稍後按繼續設定。';return;}
 const auto=$('v3AutoEnable'),autoStatus=$('v3AutoStatus'),autoSave=$('v3AutoSave');
 if(!auto||!autoStatus||!autoSave||!$('v3AutoRefresh')){feedback.textContent='推播已註冊；目前後端頁面未提供 ChatGPT 自動聯繫授權，請人工確認。';return;}
 autoStatus.textContent='重新查詢中…';$('v3AutoRefresh').click();
@@ -68,5 +69,6 @@ feedback.textContent=state().autoAllowed?'基本設定已完成；實際來電�
 }catch(_){feedback.textContent='設定尚未完成，請返回原設定頁確認。';}finally{busy=false;start.disabled=false;refresh();}}
 const start=button('一鍵設定／繼續設定','settings',()=>{if(!consented){if(!confirm('開始整合設定？會使用既有連線、啟用提醒與推播；不會清除資料。'))return;consented=true;}void run();},'skin-setup-start');start.id='veraSetupStart';
 panel.append(title,intro,start,status,feedback);settings.prepend(panel);refresh();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)refresh()});setInterval(()=>{if(!busy&&!document.hidden&&!settings.hidden)refresh()},5000);
+window.veraSetupRefresh=()=>{if(!busy)refresh();if(!$('cloud')?.hidden)window.veraRefreshCloud?.();};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.veraSetupRefresh()});window.addEventListener('online',()=>window.veraSetupRefresh());setInterval(()=>{if(!busy&&!document.hidden&&!settings.hidden)refresh()},5000);
 })();

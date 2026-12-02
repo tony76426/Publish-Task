@@ -243,7 +243,8 @@ public final class IncomingActivity extends Activity {
     }
 
     private final class PortraitView extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint portraitPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Bitmap bitmap;
         PortraitView() {
             super(IncomingActivity.this);
@@ -266,15 +267,11 @@ public final class IncomingActivity extends Activity {
             round.addCircle(cx, cy, radius, Path.Direction.CW);
             c.clipPath(round);
             if (bitmap != null) {
-                p.setFilterBitmap(true);
-                android.graphics.ColorMatrix sat = new android.graphics.ColorMatrix();
-                sat.setSaturation(1.12f);
-                android.graphics.ColorMatrix contrast = new android.graphics.ColorMatrix(new float[]{
-                    1.10f,0,0,0,-12.75f, 0,1.10f,0,0,-12.75f, 0,0,1.10f,0,-12.75f, 0,0,0,1,0});
-                sat.postConcat(contrast);
-                p.setColorFilter(new android.graphics.ColorMatrixColorFilter(sat));
-                c.drawBitmap(bitmap, null, new RectF(cx-radius, cy-radius, cx+radius, cy+radius), p);
-                p.setColorFilter(null);
+                // Never reuse the 0x80 white glow paint for the bitmap.
+                // Canvas applies Paint alpha to drawBitmap, which caused the washed-out portrait.
+                portraitPaint.setAlpha(255);
+                portraitPaint.setColorFilter(null);
+                c.drawBitmap(bitmap, null, new RectF(cx-radius, cy-radius, cx+radius, cy+radius), portraitPaint);
             }
             c.restore();
             p.reset();p.setAntiAlias(true);
