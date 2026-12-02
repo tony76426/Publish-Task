@@ -202,6 +202,14 @@ public class MainActivity extends Activity {
    });}
    @JavascriptInterface public String reminderStatus(){return reminderState();}
    @JavascriptInterface public int apkVersion(){return BuildConfig.VERSION_CODE;}
+   @JavascriptInterface public String apkVersionName(){return BuildConfig.VERSION_NAME;}
+   @JavascriptInterface public String apkPortrait(){
+    try(java.io.InputStream in=getResources().openRawResource(R.drawable.vera_portrait)){
+     java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buf=new byte[4096];int n;
+     while((n=in.read(buf))!=-1){if(out.size()+n>500000)return "";out.write(buf,0,n);}
+     return "data:image/webp;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+    }catch(Exception e){return "";}
+   }
    @JavascriptInterface public void setInCall(boolean on){ReminderReceiver.inCall=on;}
    @JavascriptInterface public void exportBackup(String data){if(data==null||data.length()>3000000)return;runOnUiThread(()->{pendingBackup=data;try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"VERA-backup.json");startActivityForResult(i,SAVE_BACKUP);}catch(Exception e){pendingBackup=null;Toast.makeText(MainActivity.this,"無法開啟備份儲存器",Toast.LENGTH_LONG).show();}});}
    @JavascriptInterface public void importBackup(){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");startActivityForResult(i,OPEN_BACKUP);}catch(Exception e){Toast.makeText(MainActivity.this,"無法開啟備份檔案",Toast.LENGTH_LONG).show();}});}
