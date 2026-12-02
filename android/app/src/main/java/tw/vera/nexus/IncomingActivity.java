@@ -36,7 +36,7 @@ import java.util.UUID;
  * Incoming acceptance, nonce, backend receipts and Firebase code are unchanged.
  */
 public final class IncomingActivity extends Activity {
-    private static final int NAVY = Color.rgb(34, 57, 83);
+    private static final int NAVY = Color.rgb(20, 42, 68);
     private static final int MUTED = Color.rgb(88, 110, 141);
     private static final int ICE = Color.rgb(234, 241, 253);
     private static final int GOLD = Color.rgb(226, 187, 104);
@@ -247,7 +247,9 @@ public final class IncomingActivity extends Activity {
         private final Bitmap bitmap;
         PortraitView() {
             super(IncomingActivity.this);
-            bitmap = BitmapFactory.decodeResource(getResources(), R.drawable.vera_portrait);
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inScaled = false;
+            bitmap = BitmapFactory.decodeResource(getResources(), R.drawable.vera_portrait, opts);
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
             setContentDescription("VERA AI 私人秘書形象");
         }
@@ -265,7 +267,14 @@ public final class IncomingActivity extends Activity {
             c.clipPath(round);
             if (bitmap != null) {
                 p.setFilterBitmap(true);
+                android.graphics.ColorMatrix sat = new android.graphics.ColorMatrix();
+                sat.setSaturation(1.12f);
+                android.graphics.ColorMatrix contrast = new android.graphics.ColorMatrix(new float[]{
+                    1.10f,0,0,0,-12.75f, 0,1.10f,0,0,-12.75f, 0,0,1.10f,0,-12.75f, 0,0,0,1,0});
+                sat.postConcat(contrast);
+                p.setColorFilter(new android.graphics.ColorMatrixColorFilter(sat));
                 c.drawBitmap(bitmap, null, new RectF(cx-radius, cy-radius, cx+radius, cy+radius), p);
+                p.setColorFilter(null);
             }
             c.restore();
             p.reset();p.setAntiAlias(true);
@@ -281,7 +290,7 @@ public final class IncomingActivity extends Activity {
             super.onDraw(c);
             float w = getWidth(), h = getHeight();
             paint.setShader(new LinearGradient(0, 0, w, h,
-                    new int[]{0xFFE7F2FF, 0xFFF2F6FF, 0xFFE3EEFF, 0xFFEBF4FF},
+                    new int[]{0xFFD7E7FA, 0xFFF5F8FF, 0xFFD5E3F8, 0xFFE4EFFC},
                     null, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, paint);
             paint.setShader(null);

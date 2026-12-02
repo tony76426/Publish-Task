@@ -91,6 +91,7 @@ jobs:
           node --check /tmp/vera.js
           node --check vera_cloud_ui.js
           node --check vera_v3_ui.js
+          node --check android/app/src/main/assets/vera-apk-skin.js
           node --test sites/vera-bridge/worker.test.mjs
           node --test test_vera_backup.mjs
       - uses: actions/setup-java@v4
