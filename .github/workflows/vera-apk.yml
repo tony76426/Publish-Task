@@ -36,7 +36,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: vera-apk-${{ github.event_name }}-${{ github.ref }}
+  group: vera-apk-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -107,7 +107,7 @@ jobs:
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
       - name: Read expected Android version
         env:
-          PUBLISH: ${{{ inputs.publish == true }}
+          PUBLISH: ${{ inputs.publish == true }}
         run: |
           python - <<'PY'
           import os
@@ -181,7 +181,7 @@ jobs:
             if [[ -z "$EXPECTED_SIGNER" ]]; then
               EXPECTED_SIGNER=090145966eb3fa965d896e9ff7dcff09d54b418349b11ba8639a2ffcce41be4e
             fi
-            [[ "$signer" == "${{EXPECTED_SIGNER,,}" ]] || fail "APK upgrade signer does not match the pinned certificate"
+            [[ "$signer" == "${EXPECTED_SIGNER,,}" ]] || fail "APK upgrade signer does not match the pinned certificate"
             echo "Pinned upgrade signer verified"
           fi
           sha256sum VERA-Nexus.apk > VERA-Nexus.apk.sha256
@@ -250,7 +250,7 @@ jobs:
           test -s vera-release.json
           version="$(python3 -c 'import json; print(json.load(open("vera-release.json"))["version"])')"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::Invalid stable release version'; exit 1; }
-          tag="vera-nexus-v${{version}-fcm-${{GITHUB_RUN_NUMBER}-r${{GITHUB_RUN_ATTEMPT}"
+          tag="vera-nexus-v${version}-fcm-${GITHUB_RUN_NUMBER}-r${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" VERA-Nexus.apk VERA-Nexus.apk.sha256 vera-release.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "VERA Nexus $version" \
             --notes-file - <<'EOF'
