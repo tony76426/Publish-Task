@@ -18,9 +18,9 @@ android {
    applicationId 'tw.vera.nexus'
    minSdk 26
    targetSdk 35
-   versionCode 16
-   versionName '0.3.5'
-   buildConfigField 'String', 'VERA_ORIGIN', '"https://publish-task.onrender.com"'
+   versionCode 17
+   versionName '0.3.6'
+   buildConfigField 'String', 'VERA_ORIGIN', '"https://lawyer-booking-api.onrender.com"'
  }
  def qaPort = providers.gradleProperty('veraQaPort').orElse('').get()
  if (qaPort) {
